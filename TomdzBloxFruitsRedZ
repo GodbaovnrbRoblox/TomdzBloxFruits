@@ -1,0 +1,225 @@
+repeat task.wait() until game:IsLoaded()
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local plr = Players.LocalPlayer
+local char = plr.Character or plr.CharacterAdded:Wait()
+local hum = char:WaitForChild("Humanoid")
+local root = char:WaitForChild("HumanoidRootPart")
+
+local AutoFarm, AutoFarmNear, AutoFruit, AutoBerry = false,false,false,false
+local WalkSpeed, FlySpeed = 16,100
+local FakeLevel, FakeMoney = 1,0
+
+local gui = Instance.new("ScreenGui",plr.PlayerGui)
+gui.Name = "tomdzbloxfruit"
+gui.ResetOnSpawn = false
+
+local main = Instance.new("Frame",gui)
+main.Size = UDim2.fromScale(0.45,0.55)
+main.Position = UDim2.fromScale(0.27,0.2)
+main.BackgroundColor3 = Color3.fromRGB(20,20,20)
+main.Active = true
+main.Draggable = true
+main.BorderSizePixel = 0
+Instance.new("UICorner",main).CornerRadius = UDim.new(0,10)
+
+local border = Instance.new("UIStroke",main)
+border.Thickness = 3
+border.Color = Color3.fromHSV(0,1,1)
+border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+border.LineJoinMode = Enum.LineJoinMode.Round
+local hue = 0
+RunService.Heartbeat:Connect(function(delta)
+	hue = (hue + delta/5) %1
+	border.Color = Color3.fromHSV(hue,1,1)
+end)
+
+local title = Instance.new("TextLabel",main)
+title.Size = UDim2.new(1,0,0.1,0)
+title.Text = "tomdzbloxfruit"
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.Font = Enum.Font.GothamBold
+title.TextScaled = true
+title.BackgroundTransparency = 1
+
+local tabs = Instance.new("Frame",main)
+tabs.Size = UDim2.new(0.25,0,0.9,0)
+tabs.Position = UDim2.new(0,0,0.1,0)
+tabs.BackgroundColor3 = Color3.fromRGB(25,25,25)
+Instance.new("UICorner",tabs).CornerRadius = UDim.new(0,8)
+
+local pages = Instance.new("Frame",main)
+pages.Size = UDim2.new(0.75,0,0.9,0)
+pages.Position = UDim2.new(0.25,0,0.1,0)
+pages.BackgroundTransparency = 1
+
+local function Button(parent,text,posY)
+	local b = Instance.new("TextButton",parent)
+	b.Size = UDim2.new(0.9,0,0.08,0)
+	b.Position = UDim2.new(0.05,0,posY,0)
+	b.Text = text
+	b.Font = Enum.Font.Gotham
+	b.TextScaled = true
+	b.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	b.TextColor3 = Color3.new(1,1,1)
+	local stroke = Instance.new("UIStroke",b)
+	stroke.Thickness = 2
+	stroke.Color = Color3.fromHSV(0,1,1)
+	RunService.Heartbeat:Connect(function()
+		stroke.Color = Color3.fromHSV(tick()%5/5,1,1)
+	end)
+	Instance.new("UICorner",b)
+	return b
+end
+
+local tabNames = {"Auto Farm","Fruits / Berry","Visual","Setting","Teleport"}
+local tabButtons, tabFrames = {}, {}
+for i,v in ipairs(tabNames) do
+	local btn = Button(tabs,v,(i-1)*0.1+0.05)
+	tabButtons[i] = btn
+	local frame = Instance.new("Frame",pages)
+	frame.Size = UDim2.fromScale(1,1)
+	frame.Visible = i==1
+	frame.BackgroundTransparency = 1
+	tabFrames[i] = frame
+	btn.MouseButton1Click:Connect(function()
+		for _,f in pairs(tabFrames) do f.Visible=false end
+		frame.Visible = true
+	end)
+end
+
+local f1 = tabFrames[1]
+local af = Button(f1,"Auto Farm Level",0.05)
+af.MouseButton1Click:Connect(function()
+	AutoFarm = not AutoFarm
+	af.Text = "Auto Farm Level : "..(AutoFarm and "ON" or "OFF")
+end)
+local afn = Button(f1,"Auto Farm Near",0.15)
+afn.MouseButton1Click:Connect(function()
+	AutoFarmNear = not AutoFarmNear
+	afn.Text = "Auto Farm Near : "..(AutoFarmNear and "ON" or "OFF")
+end)
+
+local f2 = tabFrames[2]
+local fr = Button(f2,"Auto Collect Fruits",0.05)
+fr.MouseButton1Click:Connect(function()
+	AutoFruit = not AutoFruit
+	fr.Text = "Auto Collect Fruits : "..(AutoFruit and "ON" or "OFF")
+end)
+local be = Button(f2,"Auto Collect Berry",0.15)
+be.MouseButton1Click:Connect(function()
+	AutoBerry = not AutoBerry
+	be.Text = "Auto Collect Berry : "..(AutoBerry and "ON" or "OFF")
+end)
+
+local f3 = tabFrames[3]
+local fakeLvBox = Instance.new("TextBox",f3)
+fakeLvBox.Size = UDim2.new(0.9,0,0.08,0)
+fakeLvBox.Position = UDim2.new(0.05,0,0.05,0)
+fakeLvBox.PlaceholderText = "Fake Level"
+fakeLvBox.Text = tostring(FakeLevel)
+fakeLvBox.BackgroundColor3 = Color3.fromRGB(40,40,40)
+fakeLvBox.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner",fakeLvBox)
+
+local fakeMoneyBox = Instance.new("TextBox",f3)
+fakeMoneyBox.Size = UDim2.new(0.9,0,0.08,0)
+fakeMoneyBox.Position = UDim2.new(0.05,0,0.15,0)
+fakeMoneyBox.PlaceholderText = "Fake Money"
+fakeMoneyBox.Text = tostring(FakeMoney)
+fakeMoneyBox.BackgroundColor3 = Color3.fromRGB(40,40,40)
+fakeMoneyBox.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner",fakeMoneyBox)
+
+local function CreateBillboard(part)
+	local billboard = Instance.new("BillboardGui",part)
+	billboard.Size = UDim2.new(0,200,0,50)
+	billboard.StudsOffset = Vector3.new(0,3,0)
+	billboard.AlwaysOnTop = true
+	local txt = Instance.new("TextLabel",billboard)
+	txt.Size = UDim2.new(1,0,1,0)
+	txt.BackgroundTransparency = 1
+	txt.TextColor3 = Color3.fromRGB(255,255,255)
+	txt.TextScaled = true
+	return txt
+end
+
+local lvlDisplay = CreateBillboard(root)
+local moneyDisplay = CreateBillboard(root)
+
+fakeLvBox.FocusLost:Connect(function()
+	FakeLevel = tonumber(fakeLvBox.Text) or 1
+end)
+fakeMoneyBox.FocusLost:Connect(function()
+	FakeMoney = tonumber(fakeMoneyBox.Text) or 0
+end)
+
+RunService.Heartbeat:Connect(function()
+	hum.WalkSpeed = WalkSpeed
+	lvlDisplay.Text = "LV: "..FakeLevel
+	moneyDisplay.Text = "$"..FakeMoney
+end)
+
+local f4 = tabFrames[4]
+local ws = Instance.new("TextBox",f4)
+ws.Size = UDim2.new(0.9,0,0.08,0)
+ws.Position = UDim2.new(0.05,0,0.05,0)
+ws.PlaceholderText = "WalkSpeed"
+ws.Text = "16"
+ws.BackgroundColor3 = Color3.fromRGB(40,40,40)
+ws.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner",ws)
+ws.FocusLost:Connect(function()
+	WalkSpeed = tonumber(ws.Text) or 16
+	hum.WalkSpeed = WalkSpeed
+end)
+
+local f5 = tabFrames[5]
+local playerDropdown = Instance.new("TextBox",f5)
+playerDropdown.Size = UDim2.new(0.9,0,0.08,0)
+playerDropdown.Position = UDim2.new(0.05,0,0.05,0)
+playerDropdown.PlaceholderText = "Enter Player Name"
+playerDropdown.BackgroundColor3 = Color3.fromRGB(40,40,40)
+playerDropdown.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner",playerDropdown)
+
+local islandDropdown = Instance.new("TextBox",f5)
+islandDropdown.Size = UDim2.new(0.9,0,0.08,0)
+islandDropdown.Position = UDim2.new(0.05,0,0.15,0)
+islandDropdown.PlaceholderText = "Enter Island (Sea1/2/3)"
+islandDropdown.BackgroundColor3 = Color3.fromRGB(40,40,40)
+islandDropdown.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner",islandDropdown)
+
+local TPPlayer = Button(f5,"Teleport to Player",0.25)
+TPPlayer.MouseButton1Click:Connect(function()
+	local target = Players:FindFirstChild(playerDropdown.Text)
+	if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+		root.CFrame = target.Character.HumanoidRootPart.CFrame
+	end
+end)
+
+local TPIsland = Button(f5,"Teleport to Island",0.35)
+TPIsland.MouseButton1Click:Connect(function()
+	local txt = islandDropdown.Text:lower()
+	if txt=="sea1" then root.CFrame = CFrame.new(1000,50,1000)
+	elseif txt=="sea2" then root.CFrame = CFrame.new(2000,50,2000)
+	elseif txt=="sea3" then root.CFrame = CFrame.new(3000,50,3000) end
+end)
+
+local float = Instance.new("TextButton",gui)
+float.Size = UDim2.fromScale(0.06,0.08)
+float.Position = UDim2.fromScale(0.02,0.45)
+float.Text = "≡"
+float.Font = Enum.Font.GothamBold
+float.TextScaled = true
+float.BackgroundColor3 = Color3.fromRGB(255,80,80)
+float.Active = true
+float.Draggable = true
+Instance.new("UICorner",float)
+float.MouseButton1Click:Connect(function()
+	main.Visible = not main.Visible
+end)
